@@ -131,12 +131,11 @@ static bool setBrightness(CGDirectDisplayID dspy, io_service_t service,
   /* 2. Try CoreDisplay SPI wrapped by DisplayServices (if available)
      to work around caveats as described above */
   if (CoreDisplay_Display_SetUserBrightness != NULL) {
+    /* Newer macOS versions can report false here even when another
+       fallback path still works. Treat as advisory, not fatal. */
     if ((DisplayServicesCanChangeBrightness != NULL) &&
         !DisplayServicesCanChangeBrightness(dspy)) {
-      fprintf(stderr,
-              "%s: unable to set brightness of display 0x%x\n",
-              APP_NAME, (unsigned int)dspy);
-      return false;
+      goto iokit_set_fallback;
     }
 
     CoreDisplay_Display_SetUserBrightness(dspy, brightness);
@@ -146,6 +145,8 @@ static bool setBrightness(CGDirectDisplayID dspy, io_service_t service,
     return true;
   }
 
+ iokit_set_fallback:
+  ;
   /* 3. Try IODisplay API */
   IOReturn err = IODisplaySetFloatParameter(service, kNilOptions,
                                             kDisplayBrightness, brightness);
@@ -171,18 +172,19 @@ static bool getBrightness(CGDirectDisplayID dspy, io_service_t service,
   /* 2. Try CoreDisplay SPI wrapped by DisplayServices (if available)
      to work around caveats as described above */
   if (CoreDisplay_Display_GetUserBrightness != NULL) {
+    /* Newer macOS versions can report false here even when another
+       fallback path still works. Treat as advisory, not fatal. */
     if ((DisplayServicesCanChangeBrightness != NULL) &&
         !DisplayServicesCanChangeBrightness(dspy)) {
-      fprintf(stderr,
-              "%s: unable to get brightness of display 0x%x\n",
-              APP_NAME, (unsigned int)dspy);
-      return false;
+      goto iokit_get_fallback;
     }
-    
+
     *brightness = CoreDisplay_Display_GetUserBrightness(dspy);
     return true;
   }
 
+ iokit_get_fallback:
+  ;
   /* 3. Try IODisplay API */
   IOReturn err = IODisplayGetFloatParameter(service, kNilOptions,
                                             kDisplayBrightness, brightness);
